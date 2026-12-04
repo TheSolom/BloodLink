@@ -23,7 +23,7 @@ services:
       - bloodlink-network
 
   rabbitmq:
-    image: masstransit/rabbitmq:4.3.1
+    image: masstransit/rabbitmq:4.3.3
     container_name: bloodlink-rabbitmq
     restart: unless-stopped
     environment:
@@ -44,7 +44,7 @@ services:
       - bloodlink-network
 
   otel-lgtm:
-    image: grafana/otel-lgtm:0.41.0
+    image: grafana/otel-lgtm:0.41.2
     container_name: bloodlink-otel-lgtm
     restart: unless-stopped
     ports:
