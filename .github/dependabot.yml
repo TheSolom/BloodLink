@@ -5,6 +5,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # MassTransit is pinned to 8.5.12 per ADR-0007 (v9 has commercial licensing);
+    # Dependabot must never propose MassTransit upgrades. Manual upgrades only.
+    ignore:
+      - dependency-name: "MassTransit*"
     groups:
       dotnet-core:
         patterns:
