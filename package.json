@@ -1,7 +1,18 @@
 {
   "name": "bloodlink",
+  "version": "1.0.0",
   "private": true,
+  "description": "A distributed blood supply logistics platform built with .NET 11 / C# 15, RabbitMQ, Kubernetes, Domain-Driven Design (DDD), Vertical Slices, and a React frontend.",
+  "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheSolom/BloodLink.git"
+  },
+  "homepage": "https://github.com/TheSolom/BloodLink#readme",
+  "bugs": {
+    "url": "https://github.com/TheSolom/BloodLink/issues"
+  },
   "scripts": {
     "prepare": "lefthook install"
   },
