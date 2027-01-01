@@ -13,6 +13,7 @@
         <ProjectReference Include="..\..\services\requests\src\Requests.Domain\Requests.Domain.csproj" />
         <ProjectReference Include="..\..\services\requests\src\Requests.Contracts\Requests.Contracts.csproj" />
         <ProjectReference Include="..\..\services\requests\src\Requests.Api\Requests.Api.csproj" />
+        <ProjectReference Include="..\..\services\dispatch\src\Dispatch.Contracts\Dispatch.Contracts.csproj" />
     </ItemGroup>
 
     <ItemGroup>

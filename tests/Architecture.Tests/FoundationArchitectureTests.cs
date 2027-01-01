@@ -1,4 +1,5 @@
 using BloodLink.BuildingBlocks.Domain;
+using BloodLink.Dispatch.Contracts;
 using BloodLink.Inventory.Api.Infrastructure.Persistence;
 using BloodLink.Inventory.Contracts;
 using BloodLink.Inventory.Domain.Model.BloodUnits;
@@ -39,6 +40,8 @@ public class FoundationArchitectureTests
         typeof(BloodRequestStatusChangedIntegrationEvent).Assembly;
     private static readonly System.Reflection.Assembly RequestsApiAssembly =
         typeof(RequestsDbContext).Assembly;
+    private static readonly System.Reflection.Assembly DispatchContractsAssembly =
+        typeof(AssignCourierCommand).Assembly;
 
     [Fact]
     public void BuildingBlocksDomain_ShouldNotHaveDependencyOnInfrastructureFrameworks()
@@ -158,6 +161,7 @@ public class FoundationArchitectureTests
         [
             InventoryContractsAssembly,
             RequestsContractsAssembly,
+            DispatchContractsAssembly,
         ];
 
         string[] forbiddenDependencies =
@@ -287,6 +291,16 @@ public class FoundationArchitectureTests
             "BloodLink.Inventory.Contracts",
             "Requests.Api must reference Inventory.Contracts to consume its integration events."
         );
+
+        // 4. Requests.Api may reference Dispatch.Contracts (saga commands/events), never a Dispatch Api/Domain
+        requestsApiRefs.ShouldContain(
+            "BloodLink.Dispatch.Contracts",
+            "Requests.Api must reference Dispatch.Contracts for the saga's courier assignment messages."
+        );
+        requestsApiRefs.ShouldNotContain(
+            n => n!.StartsWith("BloodLink.Dispatch.Api", StringComparison.Ordinal),
+            "Requests.Api must never reference Dispatch.Api."
+        );
     }
 
     [Fact]
@@ -307,6 +321,26 @@ public class FoundationArchitectureTests
 
         result.IsSuccessful.ShouldBeTrue(
             $"MassTransit types must only be referenced in Infrastructure.Messaging: {string.Join(", ", result.FailingTypes?.Select(t => t.FullName) ?? [])}"
+        );
+
+        // Requests.Api: MassTransit only under Infrastructure.Messaging and Sagas (Phase 6 saga)
+        Type[] requestsTypes = RequestsApiAssembly.GetExportedTypes();
+        requestsTypes.ShouldNotBeEmpty(
+            "Requests.Api assembly must contain types to test non-vacuously."
+        );
+
+        TestResult requestsResult = Types
+            .InAssembly(RequestsApiAssembly)
+            .That()
+            .DoNotResideInNamespace("BloodLink.Requests.Api.Infrastructure.Messaging")
+            .And()
+            .DoNotResideInNamespace("BloodLink.Requests.Api.Sagas")
+            .ShouldNot()
+            .HaveDependencyOnAny("MassTransit")
+            .GetResult();
+
+        requestsResult.IsSuccessful.ShouldBeTrue(
+            $"MassTransit types in Requests.Api must only be referenced in Infrastructure.Messaging or Sagas: {string.Join(", ", requestsResult.FailingTypes?.Select(t => t.FullName) ?? [])}"
         );
     }
 }

@@ -1,6 +1,7 @@
 using BloodLink.BuildingBlocks.Messaging;
 using BloodLink.Requests.Api.Infrastructure.Messaging.Consumers;
 using BloodLink.Requests.Api.Infrastructure.Persistence;
+using BloodLink.Requests.Api.Sagas;
 using MassTransit;
 
 namespace BloodLink.Requests.Api.Infrastructure.Messaging;
@@ -16,6 +17,9 @@ public static class RequestsMessagingExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
+        services.AddScoped<DomainEventOutboxInterceptor>(sp => new DomainEventOutboxInterceptor(
+            sp
+        ));
 
         services.AddMassTransit(x =>
         {
@@ -23,6 +27,15 @@ public static class RequestsMessagingExtensions
 
             x.AddConsumer<UnitReceivedConsumer, UnitReceivedConsumerDefinition>();
             x.AddConsumer<UnitStatusChangedConsumer, UnitStatusChangedConsumerDefinition>();
+
+            // Fulfillment saga (Phase 6): EF Core saga repository over RequestsDbContext,
+            // sharing the transactional outbox so saga state, aggregate changes and
+            // outbound messages commit together.
+            x.AddSagaStateMachine<BloodRequestStateMachine, BloodRequestSagaState>()
+                .EntityFrameworkRepository(o =>
+                {
+                    o.ExistingDbContext<RequestsDbContext>();
+                });
 
             x.AddEntityFrameworkOutbox<RequestsDbContext>(o =>
             {
@@ -49,6 +62,10 @@ public static class RequestsMessagingExtensions
                         h.Username(username);
                         h.Password(password);
                     });
+
+                    // Durable saga timeouts via the RabbitMQ delayed-message exchange
+                    // (masstransit/rabbitmq image); survives service and broker restarts.
+                    cfg.UseDelayedMessageScheduler();
 
                     cfg.UseMessageRetry(r =>
                         r.Exponential(

@@ -140,6 +140,26 @@ public class BloodRequest : AggregateRoot<Guid>
         AddDomainEvent(new BloodRequestMatchingStartedDomainEvent(Id));
     }
 
+    /// <summary>
+    /// Returns a request that is reserving or dispatching back to Matching so the fulfillment saga can
+    /// re-match (e.g. after a reservation rejection or a no-courier outcome). Assigned units are cleared;
+    /// the saga tracks excluded unit IDs and retry budgets outside the aggregate.
+    /// </summary>
+    public void ReturnToMatching()
+    {
+        if (Status is not (BloodRequestStatus.Reserving or BloodRequestStatus.Dispatching))
+        {
+            throw new DomainException(
+                $"Cannot transition to Matching from status '{Status}'. Re-matching is only allowed while reserving or dispatching.",
+                RequestsDomainErrors.BloodRequest.InvalidStatusTransition
+            );
+        }
+
+        _assignedUnitIds.Clear();
+        Status = BloodRequestStatus.Matching;
+        AddDomainEvent(new BloodRequestMatchingStartedDomainEvent(Id));
+    }
+
     public void StartReserving(IReadOnlyList<Guid> candidateUnitIds)
     {
         ArgumentNullException.ThrowIfNull(candidateUnitIds);

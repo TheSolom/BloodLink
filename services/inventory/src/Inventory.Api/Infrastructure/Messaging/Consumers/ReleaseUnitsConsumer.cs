@@ -1,5 +1,4 @@
 using BloodLink.Inventory.Api.Features.Reservations.ReleaseUnits;
-using BloodLink.Inventory.Api.Infrastructure.Persistence;
 using BloodLink.Inventory.Contracts;
 using MassTransit;
 

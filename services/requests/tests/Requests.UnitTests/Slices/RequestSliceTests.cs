@@ -1,10 +1,11 @@
 using BloodLink.BuildingBlocks.Domain;
+using BloodLink.BuildingBlocks.Messaging;
 using BloodLink.Requests.Api.Features.Requests.CancelRequest;
 using BloodLink.Requests.Api.Features.Requests.GetRequestStatus;
 using BloodLink.Requests.Api.Features.Requests.ListRequests;
 using BloodLink.Requests.Api.Features.Requests.SubmitRequest;
-using BloodLink.Requests.Api.Infrastructure.Auth;
 using BloodLink.Requests.Api.Infrastructure.Persistence;
+using BloodLink.Requests.Contracts;
 using BloodLink.Requests.Domain.BloodRequests;
 using BloodLink.Requests.Domain.Errors;
 using BloodLink.Requests.UnitTests.Fixtures;
@@ -19,6 +20,28 @@ public class RequestSliceTests
 {
     private static readonly Guid HospitalAId = SeededHospitals.StThomas.Id;
     private static readonly Guid HospitalBId = SeededHospitals.RoyalLondon.Id;
+
+    private sealed class FakeEventPublisher : IEventPublisher
+    {
+        public List<object> PublishedMessages { get; } = [];
+
+        public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            PublishedMessages.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task PublishBatchAsync<T>(
+            IEnumerable<T> messages,
+            CancellationToken cancellationToken = default
+        )
+            where T : class
+        {
+            PublishedMessages.AddRange(messages);
+            return Task.CompletedTask;
+        }
+    }
 
     private static (RequestsDbContext DbContext, FakeTimeProvider TimeProvider) CreateContext()
     {
@@ -114,7 +137,7 @@ public class RequestSliceTests
         secondResponse.Id.ShouldBe(firstResponse.Id);
         secondResponse.IdempotencyKey.ShouldBe(firstResponse.IdempotencyKey);
 
-        var totalForHospital = await dbContext.BloodRequests.CountAsync(r =>
+        int totalForHospital = await dbContext.BloodRequests.CountAsync(r =>
             r.HospitalId == HospitalAId
         );
         totalForHospital.ShouldBe(1);
@@ -160,7 +183,7 @@ public class RequestSliceTests
             NeededBy: timeProvider.GetUtcNow().AddHours(1)
         );
 
-        string longKey = new string('x', 129);
+        string longKey = new('x', 129);
 
         // Act & Assert
         DomainException ex = await Should.ThrowAsync<DomainException>(() =>
@@ -194,13 +217,14 @@ public class RequestSliceTests
     }
 
     [Fact]
-    public async Task CancelRequest_BeforeInTransit_SuccessfullyCancels()
+    public async Task CancelRequest_BeforeInTransit_PublishesCancelCommandToSaga()
     {
         // Arrange
         (RequestsDbContext? dbContext, FakeTimeProvider? timeProvider) = CreateContext();
         var hospitalContext = new TestHospitalContext(HospitalAId);
         var submitHandler = new SubmitRequestHandler(dbContext, hospitalContext, timeProvider);
-        var cancelHandler = new CancelRequestHandler(dbContext, hospitalContext);
+        var cancelPublisher = new FakeEventPublisher();
+        var cancelHandler = new CancelRequestHandler(dbContext, hospitalContext, cancelPublisher);
 
         var command = new SubmitRequestCommand(
             "B+",
@@ -223,10 +247,17 @@ public class RequestSliceTests
             CancellationToken.None
         );
 
-        // Assert
+        // Assert: cancellation is asynchronous via the saga - the handler publishes the command
+        // and does not mutate the aggregate itself.
+        CancelBloodRequestCommand published = cancelPublisher
+            .PublishedMessages.OfType<CancelBloodRequestCommand>()
+            .Single();
+        published.RequestId.ShouldBe(submitted.Id);
+        published.Reason.ShouldBe("Patient surgery rescheduled");
+
         BloodRequest? stored = await dbContext.BloodRequests.FindAsync(submitted.Id);
         stored.ShouldNotBeNull();
-        stored.Status.ShouldBe(BloodRequestStatus.Cancelled);
+        stored.Status.ShouldBe(BloodRequestStatus.Submitted);
     }
 
     [Fact]
@@ -236,7 +267,11 @@ public class RequestSliceTests
         (RequestsDbContext? dbContext, FakeTimeProvider? timeProvider) = CreateContext();
         var hospitalContext = new TestHospitalContext(HospitalAId);
         var submitHandler = new SubmitRequestHandler(dbContext, hospitalContext, timeProvider);
-        var cancelHandler = new CancelRequestHandler(dbContext, hospitalContext);
+        var cancelHandler = new CancelRequestHandler(
+            dbContext,
+            hospitalContext,
+            new FakeEventPublisher()
+        );
 
         var command = new SubmitRequestCommand(
             "AB-",
@@ -259,6 +294,7 @@ public class RequestSliceTests
         request.StartReserving([Guid.NewGuid()]);
         request.StartDispatching();
         request.MarkInTransit();
+
         await dbContext.SaveChangesAsync();
 
         // Act & Assert
@@ -281,7 +317,11 @@ public class RequestSliceTests
         var hospitalAContext = new TestHospitalContext(HospitalAId);
         var hospitalBContext = new TestHospitalContext(HospitalBId);
         var submitHandler = new SubmitRequestHandler(dbContext, hospitalAContext, timeProvider);
-        var cancelHandler = new CancelRequestHandler(dbContext, hospitalBContext);
+        var cancelHandler = new CancelRequestHandler(
+            dbContext,
+            hospitalBContext,
+            new FakeEventPublisher()
+        );
 
         var command = new SubmitRequestCommand(
             "O+",

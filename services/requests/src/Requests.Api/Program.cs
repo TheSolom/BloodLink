@@ -8,6 +8,8 @@ using BloodLink.Requests.Api.Infrastructure.Clients;
 using BloodLink.Requests.Api.Infrastructure.Messaging;
 using BloodLink.Requests.Api.Infrastructure.Persistence;
 using BloodLink.Requests.Api.Infrastructure.Persistence.ReadModels;
+using BloodLink.Requests.Api.Sagas;
+using BloodLink.Requests.Domain.Matching;
 using BloodLink.ServiceDefaults;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -36,10 +38,13 @@ builder.Services.AddCors(options =>
 string connectionString = builder.Configuration.GetConnectionString("RequestsConnection")
     ?? throw new InvalidOperationException("Connection string 'RequestsConnection' not found.");
 
-builder.Services.AddDbContext<RequestsDbContext>(options =>
-{
-    options.UseSqlServer(connectionString);
-});
+builder.Services.AddDbContext<RequestsDbContext>(
+    (sp, options) =>
+    {
+        options.UseSqlServer(connectionString);
+        options.AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>());
+    }
+);
 
 // Messaging, Outbox, and Consumers
 builder.Services.AddRequestsMessaging(builder.Configuration);
@@ -53,6 +58,14 @@ builder.Services.AddHttpClient<IStockSnapshotClient, StockSnapshotClient>(client
     client.BaseAddress = new Uri(inventoryBaseUrl, UriKind.Absolute);
 });
 builder.Services.AddHostedService<StockSnapshotBootstrapService>();
+
+// Matching engine (Phase 5 policy, invoked by the Phase 6 saga)
+builder.Services.AddSingleton<IMatchingProfileProvider, MatchingProfileProvider>();
+builder.Services.AddSingleton<IMatchingPolicy, WeightedMatchingPolicy>();
+builder.Services.AddSingleton(new MatchingOptions());
+
+// Fulfillment saga options
+builder.Services.Configure<SagaOptions>(builder.Configuration.GetSection(SagaOptions.SectionName));
 
 // TimeProvider & Plain Handlers & Contexts
 builder.Services.AddHttpContextAccessor();

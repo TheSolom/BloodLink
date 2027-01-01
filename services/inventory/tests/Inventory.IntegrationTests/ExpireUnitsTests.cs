@@ -11,18 +11,11 @@ using Xunit;
 namespace BloodLink.Inventory.IntegrationTests;
 
 [Collection("InventoryIntegrationTests")]
-public class ExpireUnitsTests : IAsyncLifetime
+public class ExpireUnitsTests(DatabaseFixture databaseFixture) : IAsyncLifetime
 {
-    private readonly DatabaseFixture _databaseFixture;
-    private readonly InventoryApiFactory _factory;
+    private readonly InventoryApiFactory _factory = new(databaseFixture);
 
-    public ExpireUnitsTests(DatabaseFixture databaseFixture)
-    {
-        _databaseFixture = databaseFixture;
-        _factory = new InventoryApiFactory(databaseFixture);
-    }
-
-    public async Task InitializeAsync() => await _databaseFixture.ResetDatabaseAsync();
+    public async Task InitializeAsync() => await databaseFixture.ResetDatabaseAsync();
 
     public async Task DisposeAsync() => await _factory.DisposeAsync();
 
@@ -137,7 +130,9 @@ public class ExpireUnitsTests : IAsyncLifetime
         }
 
         dbContext.BloodUnits.Add(unit);
+
         await dbContext.SaveChangesAsync();
+
         return unit.Id;
     }
 }

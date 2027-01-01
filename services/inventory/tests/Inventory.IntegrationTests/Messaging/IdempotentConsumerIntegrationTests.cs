@@ -14,22 +14,15 @@ using Xunit;
 namespace BloodLink.Inventory.IntegrationTests.Messaging;
 
 [Collection("InventoryIntegrationTests")]
-public class IdempotentConsumerIntegrationTests : IAsyncLifetime
+public class IdempotentConsumerIntegrationTests(DatabaseFixture databaseFixture) : IAsyncLifetime
 {
-    private readonly DatabaseFixture _databaseFixture;
-    private readonly InventoryApiFactory _factory;
-
-    public IdempotentConsumerIntegrationTests(DatabaseFixture databaseFixture)
-    {
-        _databaseFixture = databaseFixture;
-        _factory = new InventoryApiFactory(databaseFixture);
-    }
+    private readonly InventoryApiFactory _factory = new(databaseFixture);
 
     public async Task InitializeAsync()
     {
         // Force server startup so MassTransit bus and consumers start listening without allocating an undisposed HttpClient
         _ = _factory.Server;
-        await _databaseFixture.ResetDatabaseAsync();
+        await databaseFixture.ResetDatabaseAsync();
     }
 
     public async Task DisposeAsync() => await _factory.DisposeAsync();
@@ -50,13 +43,10 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
         var command = new ReserveUnitsCommand(requestId, [unitId]);
 
         // 2. Send command first time with MessageId = messageId
-        await sendEndpoint.Send(
-            command,
-            ctx =>
-            {
-                ctx.MessageId = messageId;
-            }
-        );
+        await sendEndpoint.Send(command, ctx =>
+        {
+            ctx.MessageId = messageId;
+        });
 
         // 3. Poll until unit is Reserved (or timeout after 15s)
         BloodUnit? reservedUnit = null;
@@ -67,6 +57,7 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
             reservedUnit = await db
                 .BloodUnits.AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == unitId);
+
             if (reservedUnit?.Status == BloodUnitStatus.Reserved)
             {
                 break;
@@ -80,8 +71,9 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
         reservedUnit.CurrentReservationRequestId.ShouldBe(requestId);
 
         // 4. Verify InboxStates recorded the MessageId
-        await using var connection = new SqlConnection(_databaseFixture.ConnectionString);
+        await using var connection = new SqlConnection(databaseFixture.ConnectionString);
         await connection.OpenAsync();
+
         await using var inboxCmd = new SqlCommand(
             "SELECT COUNT(1) FROM inventory.InboxStates WHERE MessageId = @msgId",
             connection
@@ -91,19 +83,17 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
         inboxCount.ShouldBe(1, "EF Core Inbox should record the first processed MessageId");
 
         // 5. Send duplicate command with the exact same MessageId
-        await sendEndpoint.Send(
-            command,
-            ctx =>
-            {
-                ctx.MessageId = messageId;
-            }
-        );
+        await sendEndpoint.Send(command, ctx =>
+        {
+            ctx.MessageId = messageId;
+        });
 
         // Allow consumer time to process duplicate
         await Task.Delay(2000);
 
         // 6. Verify unit version has NOT changed and remains exactly 2 (zero double execution)
         await using InventoryDbContext verifyDb = _factory.CreateDbContext();
+
         BloodUnit unitAfterDuplicate = (await verifyDb.BloodUnits.FindAsync(unitId))!;
         unitAfterDuplicate.Status.ShouldBe(BloodUnitStatus.Reserved);
         unitAfterDuplicate.Version.ShouldBe(
@@ -116,9 +106,12 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedBloodBankAsync(string name)
     {
         await using InventoryDbContext dbContext = _factory.CreateDbContext();
+
         var bank = BloodBank.Register(Guid.NewGuid(), name, GeoLocation.Create(40.0, -70.0));
         dbContext.BloodBanks.Add(bank);
+
         await dbContext.SaveChangesAsync();
+
         return bank.Id;
     }
 
@@ -129,6 +122,7 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
     )
     {
         await using InventoryDbContext dbContext = _factory.CreateDbContext();
+
         DateTimeOffset now = _factory.TimeProvider.GetUtcNow();
         var unit = BloodUnit.ReceiveDonation(
             Guid.NewGuid(),
@@ -139,8 +133,11 @@ public class IdempotentConsumerIntegrationTests : IAsyncLifetime
             bankId,
             now
         );
+
         dbContext.BloodUnits.Add(unit);
+
         await dbContext.SaveChangesAsync();
+
         return unit.Id;
     }
 }

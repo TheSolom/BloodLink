@@ -43,11 +43,11 @@ public class StockReadModelServiceTests
 
         // Act
         await service.ApplyUnitReceivedAsync(initialEvent);
-        var firstCount = await dbContext.StockReadModels.CountAsync();
+        int firstCount = await dbContext.StockReadModels.CountAsync();
 
         // Duplicate event with same version
         await service.ApplyUnitReceivedAsync(initialEvent);
-        var secondCount = await dbContext.StockReadModels.CountAsync();
+        int secondCount = await dbContext.StockReadModels.CountAsync();
 
         // Assert
         firstCount.ShouldBe(1);

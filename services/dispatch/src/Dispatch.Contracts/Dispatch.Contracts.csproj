@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>BloodLink.Dispatch.Contracts</RootNamespace>
+        <AssemblyName>BloodLink.Dispatch.Contracts</AssemblyName>
+    </PropertyGroup>
+</Project>

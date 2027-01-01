@@ -14,6 +14,7 @@
         <ProjectReference Include="..\..\..\..\shared\BuildingBlocks.Messaging\BuildingBlocks.Messaging.csproj" />
         <ProjectReference Include="..\..\..\..\shared\BuildingBlocks.Web\BuildingBlocks.Web.csproj" />
         <ProjectReference Include="..\..\..\..\shared\ServiceDefaults\ServiceDefaults.csproj" />
+        <ProjectReference Include="..\..\..\dispatch\src\Dispatch.Contracts\Dispatch.Contracts.csproj" />
     </ItemGroup>
 
     <ItemGroup>

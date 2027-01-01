@@ -1,4 +1,5 @@
 using System.Globalization;
+using BloodLink.Requests.Api.Infrastructure.Messaging;
 using BloodLink.Requests.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -34,10 +35,13 @@ public class RequestsApiFactory(DatabaseFixture databaseFixture) : WebApplicatio
         {
             // Replace DbContext configuration with the container connection string
             services.RemoveAll<DbContextOptions<RequestsDbContext>>();
-            services.AddDbContext<RequestsDbContext>(options =>
-            {
-                options.UseSqlServer(databaseFixture.ConnectionString);
-            });
+            services.AddDbContext<RequestsDbContext>(
+                (sp, options) =>
+                {
+                    options.UseSqlServer(databaseFixture.ConnectionString);
+                    options.AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>());
+                }
+            );
 
             // Replace TimeProvider with FakeTimeProvider
             services.RemoveAll<TimeProvider>();
