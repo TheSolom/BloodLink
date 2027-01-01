@@ -22,11 +22,12 @@ public class BloodBankTests
         bank.Id.ShouldBe(id);
         bank.Name.ShouldBe(name);
         bank.Location.ShouldBe(location);
-
         bank.DomainEvents.Count.ShouldBe(1);
+
         BloodBankRegisteredDomainEvent evt = bank
             .DomainEvents.First()
             .ShouldBeOfType<BloodBankRegisteredDomainEvent>();
+
         evt.BloodBankId.ShouldBe(id);
         evt.Name.ShouldBe(name);
         evt.Location.ShouldBe(location);
@@ -47,7 +48,7 @@ public class BloodBankTests
     [Fact]
     public void Register_NameExceeds200Characters_ThrowsDomainException()
     {
-        string longName = new string('A', 201);
+        string longName = new('A', 201);
         DomainException ex = Should.Throw<DomainException>(() =>
             BloodBank.Register(Guid.NewGuid(), longName, GeoLocation.Create(0, 0))
         );

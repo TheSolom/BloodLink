@@ -26,7 +26,7 @@ public class DomainEventOutboxInterceptor : SaveChangesInterceptor
     public DomainEventOutboxInterceptor(IServiceProvider serviceProvider)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
-        _eventPublisherProvider = () => serviceProvider.GetRequiredService<IEventPublisher>();
+        _eventPublisherProvider = serviceProvider.GetRequiredService<IEventPublisher>;
     }
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(

@@ -56,6 +56,18 @@ The system is decomposed into three distinct bounded contexts:
   - Testcontainers SQL Server integration test suite with Respawn database isolation.
   - Architecture tests enforcing domain isolation and contract constraints.
   - React 19 stock dashboard with Tailwind CSS, shadcn/ui, TanStack Query, and MSW tests.
+- **Phase 3: Concurrency and Expiry** — Completed
+- **Phase 4: Messaging and Outbox** — Completed
+- **Phase 5: Requests Service and Matching** — Completed
+  - `BloodRequest` aggregate lifecycle, seeded hospitals, local stock read model (snapshot bootstrap + version-ordered live events).
+  - Weighted matching engine (`WeightedMatchingPolicy`, urgency weight profiles, window-based FEFO expiry factor).
+  - Slices: `SubmitRequest` (Idempotency-Key), `CancelRequest`, `GetRequestStatus`, `ListRequests`.
+- **Phase 6: Fulfillment Saga** — Completed
+  - MassTransit state-machine saga in Requests (`AwaitingMatchOutcome → Reserving → Dispatching → Releasing → InTransit → Fulfilled`) persisted via the EF Core saga repository, sharing the transactional outbox with the aggregate (ADR-0008).
+  - Re-matching on reservation rejection with exclusion sets and a bounded retry budget; compensation (unit release) on no-courier, cancellation, and deadline expiry.
+  - Durable timeouts (courier wait, delivery overdue, `NeededBy` deadline) via the RabbitMQ delayed-message exchange — proven to survive a host restart by integration test.
+  - `Dispatch.Contracts` introduced (real Dispatch service lands in Phase 7); async cancellation (`202 Accepted`, saga compensates).
+  - Harness tests for every transition/compensation path plus Testcontainers integration tests (real broker flow, deadline scheduling, restart resume). See [docs/saga-flows.md](docs/saga-flows.md).
 
 ---
 

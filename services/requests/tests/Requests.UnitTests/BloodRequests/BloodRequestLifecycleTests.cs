@@ -199,6 +199,46 @@ public class BloodRequestLifecycleTests
     }
 
     [Fact]
+    public void ReturnToMatching_FromReserving_ClearsAssignedUnitsAndRaisesMatchingStarted()
+    {
+        var unit1 = Guid.NewGuid();
+        var unit2 = Guid.NewGuid();
+        BloodRequest request = CreateValidRequest(unitsNeeded: 2);
+        request.StartMatching();
+        request.StartReserving([unit1, unit2]);
+
+        request.ReturnToMatching();
+
+        request.Status.ShouldBe(BloodRequestStatus.Matching);
+        request.AssignedUnitIds.ShouldBeEmpty();
+        request.DomainEvents.OfType<BloodRequestMatchingStartedDomainEvent>().Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public void ReturnToMatching_FromDispatching_ClearsAssignedUnits()
+    {
+        BloodRequest request = CreateValidRequest(unitsNeeded: 1);
+        request.StartMatching();
+        request.StartReserving([Guid.NewGuid()]);
+        request.StartDispatching();
+
+        request.ReturnToMatching();
+
+        request.Status.ShouldBe(BloodRequestStatus.Matching);
+        request.AssignedUnitIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReturnToMatching_FromSubmitted_ThrowsDomainException()
+    {
+        BloodRequest request = CreateValidRequest(unitsNeeded: 1);
+
+        DomainException ex = Should.Throw<DomainException>(request.ReturnToMatching);
+
+        ex.Code.ShouldBe(RequestsDomainErrors.BloodRequest.InvalidStatusTransition);
+    }
+
+    [Fact]
     public void StartReserving_ShouldThrowDomainException_WhenAssignedUnitsCountDoesNotMatchUnitsNeeded()
     {
         BloodRequest request = CreateValidRequest(unitsNeeded: 2);

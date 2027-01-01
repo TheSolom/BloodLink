@@ -10,7 +10,7 @@ public static class CancelRequestEndpoint
         endpoints
             .MapPost(
                 "/api/v1/requests/{id:guid}/cancel",
-                async Task<Ok> (
+                async Task<Accepted> (
                     [FromRoute] Guid id,
                     [FromBody] CancelRequestCommand command,
                     CancelRequestHandler handler,
@@ -18,12 +18,14 @@ public static class CancelRequestEndpoint
                 ) =>
                 {
                     await handler.HandleAsync(id, command, cancellationToken);
-                    return TypedResults.Ok();
+                    return TypedResults.Accepted($"/api/v1/requests/{id}");
                 }
             )
             .WithName("CancelRequest")
-            .WithSummary("Cancels a blood request before it enters in-transit status")
-            .Produces(StatusCodes.Status200OK)
+            .WithSummary(
+                "Requests cancellation of a blood request; the fulfillment saga compensates and cancels asynchronously (202 Accepted)"
+            )
+            .Produces(StatusCodes.Status202Accepted)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
         return endpoints;

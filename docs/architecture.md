@@ -92,6 +92,17 @@ The Inventory Service is responsible for blood bank facility registration, donor
 
 ---
 
+## Requests Bounded Context & Fulfillment Saga (Phases 5–6)
+
+The Requests service owns the hospital request lifecycle and orchestrates fulfillment end to end.
+
+- **Aggregate & matching (Phase 5):** `BloodRequest` (`Submitted → Matching → Reserving → Dispatching → InTransit → Fulfilled`, plus `Failed`/`Cancelled`), a local stock read model fed by Inventory events with version-based ordering and snapshot bootstrap, and a weighted matching engine (`WeightedMatchingPolicy`) scoring compatibility, window-based expiry (FEFO) and distance per urgency profile. Matching is pure domain logic over candidate snapshots; Inventory remains the reservation authority (ADR-0010, ADR-0020).
+- **Saga orchestration (Phase 6, ADR-0008):** a MassTransit state machine (`Requests.Api/Sagas`) moves each request through matching → reserving → dispatching → in-transit → fulfilled, issuing `ReserveUnitsCommand`/`ReleaseUnitsCommand` to Inventory and `AssignCourierCommand` to Dispatch (contracts in `Dispatch.Contracts`; the real Dispatch service lands in Phase 7). Saga state persists in `requests.BloodRequestSagas` via the EF saga repository on the same DbContext as the aggregate and transactional outbox; saga domain events publish `BloodRequestStatusChangedIntegrationEvent`.
+- **Failure handling:** reservation rejection → exclude units and re-match within a bounded budget; no-courier/timeout → release and re-match; cancellation (async, `202 Accepted`) and `NeededBy` deadline → release reserved units and compensate; delivery overdue → fail for manual review. Courier, delivery, and deadline timeouts are durable RabbitMQ delayed-exchange schedules. Details and diagrams: [saga-flows.md](saga-flows.md).
+- **Testing:** harness tests cover every transition/compensation path; Testcontainers integration tests prove the real-broker flow, deadline scheduling, and resume-after-restart.
+
+---
+
 ## Observability
 
 The entire solution emits vendor-neutral OpenTelemetry data:

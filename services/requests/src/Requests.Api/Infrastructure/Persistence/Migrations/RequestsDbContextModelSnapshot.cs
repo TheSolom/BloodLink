@@ -16,7 +16,7 @@ partial class RequestsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114224128_InitialRequestsDb";
+    public override string LastMigrationId => "20270101123444_AddFulfillmentSaga";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -70,6 +70,75 @@ partial class RequestsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsComplete", "Status");
 
                 b.ToTable("StockReadModel", "requests");
+            });
+
+        modelBuilder.Entity("BloodLink.Requests.Api.Sagas.BloodRequestSagaState", b =>
+            {
+                b.Property<Guid>("CorrelationId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("AssignedUnitIdsJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("int");
+
+                b.Property<double?>("BankLatitude")
+                    .HasColumnType("float");
+
+                b.Property<double?>("BankLongitude")
+                    .HasColumnType("float");
+
+                b.Property<Guid?>("ChosenBankId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("CourierId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("CourierTimeoutScheduleTokenId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CurrentState")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<Guid?>("DeadlineScheduleTokenId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("DeliveryTimeoutScheduleTokenId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ExcludedUnitIdsJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("FailureReason")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<DateTimeOffset>("NeededBy")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PendingMatchFailureReason")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<bool>("PendingMatchSucceeded")
+                    .HasColumnType("bit");
+
+                b.Property<string>("PendingUnitIdsJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<bool>("UnitsReservedWithInventory")
+                    .HasColumnType("bit");
+
+                b.HasKey("CorrelationId");
+
+                b.ToTable("BloodRequestSagas", "requests");
             });
 
         modelBuilder.Entity("BloodLink.Requests.Domain.BloodRequests.BloodRequest", b =>

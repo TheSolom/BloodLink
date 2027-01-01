@@ -10,6 +10,7 @@
         <ProjectReference Include="..\..\src\Requests.Api\Requests.Api.csproj" />
         <ProjectReference Include="..\..\..\inventory\src\Inventory.Contracts\Inventory.Contracts.csproj" />
         <ProjectReference Include="..\..\..\..\shared\BuildingBlocks.Domain\BuildingBlocks.Domain.csproj" />
+        <ProjectReference Include="..\..\..\dispatch\src\Dispatch.Contracts\Dispatch.Contracts.csproj" />
     </ItemGroup>
 
     <ItemGroup>
